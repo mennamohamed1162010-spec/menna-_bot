@@ -1,0 +1,107 @@
+import telebot
+import random
+import time
+
+BOT_TOKEN = "8755331405:AAGM3zQLpKm7oTSWxvQvaXg58KsuQlwu69o"
+bot = telebot.TeleBot(BOT_TOKEN)
+
+user_data = {}
+
+@bot.message_handler(commands=['start'])
+def send_welcome(message):
+    chat_id = message.chat.id
+    user_data[chat_id] = {"lesson": 1}
+    bot.reply_to(message, "Hello! Welcome to English with Menna 😊\nاكتبي /lesson عشان نبدأ")
+
+@bot.message_handler(commands=['lesson'])
+def send_lesson(message):
+    chat_id = message.chat.id
+    if chat_id not in user_data:
+        user_data[chat_id] = {"lesson": 1}
+    
+    lesson_num = user_data[chat_id]["lesson"]
+    
+    if lesson_num == 1:
+        text = """📚 الدرس الأول: التحيات Greetings
+
+Hello = مرحبا 
+Hi = أهلا
+Good morning = صباح الخير
+Good evening = مساء الخير
+How are you? = كيف حالك؟
+
+خلصتي مذاكرة؟ اكتبي /quiz 👇"""
+    
+    elif lesson_num == 2:
+        text = """📚 الدرس التاني: الأرقام 1-5 Numbers
+
+One = 1 - وان
+Two = 2 - تو
+Three = 3 - ثري  
+Four = 4 - فور
+Five = 5 - فايف
+
+جاهزة للامتحان؟ اكتبي /quiz 👇"""
+    
+    bot.send_message(chat_id, text)
+
+@bot.message_handler(commands=['quiz'])
+def start_quiz(message):
+    chat_id = message.chat.id
+    lesson_num = user_data[chat_id]["lesson"]
+    
+    if lesson_num == 1:
+        questions = [
+            {"q": "Hello معناها ايه؟", "a": "مرحبا"},
+            {"q": "Hi معناها ايه؟", "a": "أهلا"},
+            {"q": "صباح الخير بالانجليزي؟", "a": "Good morning"}
+        ]
+    elif lesson_num == 2:
+        questions = [
+            {"q": "1 بالانجليزي؟", "a": "One"},
+            {"q": "3 بالانجليزي؟", "a": "Three"},
+            {"q": "Five معناها كام؟", "a": "5"}
+        ]
+    
+    random.shuffle(questions)
+    user_data[chat_id]["quiz"] = {"score": 0, "q": questions, "current": 0}
+    ask_question(chat_id)
+
+def ask_question(chat_id):
+    data = user_data[chat_id]["quiz"]
+    if data["current"] < len(data["q"]):
+        q_text = data["q"][data["current"]]["q"]
+        bot.send_message(chat_id, f"سؤال {data['current']+1}/3: {q_text}")
+    else:
+        score = data["score"]
+        bot.send_message(chat_id, f"خلصنا! 👏 درجتك {score}/3")
+        if score >= 2:
+            user_data[chat_id]["lesson"] += 1
+            bot.send_message(chat_id, f"مبروك نجحتي! 🎉\nاكتبي /lesson للدرس الجاي")
+        else:
+            bot.send_message(chat_id, "حاولي تاني 😅 اكتبي /quiz")
+
+@bot.message_handler(func=lambda m: True)
+def check_answer(message):
+    chat_id = message.chat.id
+    if chat_id in user_data and "quiz" in user_data[chat_id]:
+        data = user_data[chat_id]["quiz"]
+        correct_answer = data["q"][data["current"]]["a"]
+        
+        if message.text.strip().lower() == correct_answer.lower():
+            data["score"] += 1
+            bot.reply_to(message, "صح عليكي! 👏")
+        else:
+            bot.reply_to(message, f"غلط 😅 الصح: {correct_answer}")
+        
+        data["current"] += 1
+        ask_question(chat_id)
+
+print("Bot is running... مش هيفصل تاني 😎")
+while True:
+    try:
+        bot.polling(none_stop=True, timeout=60)
+    except Exception as e:
+        print(f"حصلت مشكلة: {e}")
+        time.sleep(5)
+        print("هحاول أقوم تاني كمان 5 ثواني...")
